@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FileText, Link2, PenLine, UploadCloud, X } from 'lucide-react';
 import { CONTENT_TYPES, LANGUAGES, STREAMS, SUBJECTS } from '../constants';
+import { createMaterial } from '../lib/studyApi';
 
 const NOTE_TEMPLATE = `# Chapter / Unit Title
 
@@ -93,27 +94,21 @@ export default function UploadModal({
 
     setSubmitting(true);
     try {
-      const formData = new FormData();
-      formData.append('title', title.trim());
-      formData.append('stream', stream);
-      formData.append('subject', subject);
-      formData.append('semester', semester.trim() || 'General');
-      formData.append('contentType', contentType);
-      formData.append('language', language);
-      formData.append('contributor', contributor.trim() || 'Student Scholar');
-      formData.append('tags', tags);
-      formData.append('description', description.trim());
-      formData.append('uploadMode', uploadMode);
-      if (uploadMode === 'file' && file) formData.append('file', file);
-      if (uploadMode === 'note') formData.append('noteContent', noteContent);
-      if (uploadMode === 'link') formData.append('externalUrl', externalUrl.trim());
-
-      const res = await fetch('/api/materials', {
-        method: 'POST',
-        body: formData,
+      const data = await createMaterial({
+        title: title.trim(),
+        stream,
+        subject,
+        semester: semester.trim() || 'General',
+        contentType,
+        language,
+        contributor: contributor.trim() || 'Student Scholar',
+        tags,
+        description: description.trim(),
+        uploadMode,
+        file,
+        noteContent,
+        externalUrl: externalUrl.trim(),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Upload failed');
 
       onUploaded(data);
       setFile(null);

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, PlusCircle, Trophy, X, XCircle } from 'lucide-react';
 import { STREAMS } from '../constants';
+import { createQuiz } from '../lib/studyApi';
 
 export default function QuizModal({
   open,
@@ -36,30 +37,23 @@ export default function QuizModal({
     if (!question.trim() || options.length < 2) return;
     setSaving(true);
     try {
-      const res = await fetch('/api/quizzes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          stream,
-          subject,
-          question: question.trim(),
-          options,
-          correctIndex,
-          explanation,
-          author: contributorName,
-        }),
+      const created = await createQuiz({
+        stream,
+        subject,
+        question: question.trim(),
+        options,
+        correctIndex,
+        explanation,
+        author: contributorName,
       });
-      if (res.ok) {
-        const created = await res.json();
-        onQuizAdded(created);
-        setQuestion('');
-        setOptA('');
-        setOptB('');
-        setOptC('');
-        setOptD('');
-        setExplanation('');
-        setTab('play');
-      }
+      onQuizAdded(created);
+      setQuestion('');
+      setOptA('');
+      setOptB('');
+      setOptC('');
+      setOptD('');
+      setExplanation('');
+      setTab('play');
     } finally {
       setSaving(false);
     }

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Bookmark,
   Download,
@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { extractYouTubeId } from '../constants';
+import { resolvePreviewUrl } from '../lib/studyApi';
 
 export default function PreviewModal({
   item,
@@ -25,6 +26,20 @@ export default function PreviewModal({
 }) {
   const [commentText, setCommentText] = useState('');
   const [posting, setPosting] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    setPreviewUrl(item?.fileUrl || null);
+    if (item && !item.fileUrl && item.localBlobId) {
+      resolvePreviewUrl(item).then((url) => {
+        if (active) setPreviewUrl(url);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [item]);
 
   if (!item) return null;
 
@@ -114,10 +129,10 @@ export default function PreviewModal({
 
         {/* Viewer Area */}
         <div style={{ marginBottom: 22 }}>
-          {item.fileUrl && item.format === 'PDF' && (
+          {previewUrl && item.format === 'PDF' && (
             <iframe
               title={item.title}
-              src={item.fileUrl}
+              src={previewUrl}
               style={{
                 width: '100%',
                 height: 440,
@@ -128,7 +143,7 @@ export default function PreviewModal({
             />
           )}
 
-          {item.fileUrl && item.format === 'IMG' && (
+          {previewUrl && item.format === 'IMG' && (
             <div
               style={{
                 border: '1px solid var(--line)',
@@ -139,14 +154,14 @@ export default function PreviewModal({
               }}
             >
               <img
-                src={item.fileUrl}
+                src={previewUrl}
                 alt={item.title}
                 style={{ maxWidth: '100%', maxHeight: 480, borderRadius: 10 }}
               />
             </div>
           )}
 
-          {item.fileUrl && item.format !== 'PDF' && item.format !== 'IMG' && (
+          {(previewUrl || item.localBlobId) && item.format !== 'PDF' && item.format !== 'IMG' && (
             <div className="vg-markdown-view" style={{ textAlign: 'center', padding: 28 }}>
               <p style={{ margin: '0 0 12px' }}>
                 Attached file: <strong>{item.fileName}</strong> ({item.fileSize})

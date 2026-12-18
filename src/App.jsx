@@ -28,6 +28,13 @@ import UploadModal from './components/UploadModal';
 import PreviewModal from './components/PreviewModal';
 import QuizModal from './components/QuizModal';
 import {
+  downloadMaterial,
+  fetchInitialData,
+  postComment,
+  removeMaterial,
+  toggleLikeMaterial,
+} from './lib/studyApi';
+import {
   CONTENT_TYPES,
   FAQ_ITEMS,
   LANGUAGES,
@@ -114,19 +121,12 @@ export default function App() {
   const fetchAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [matRes, statsRes, quizRes] = await Promise.all([
-        fetch('/api/materials'),
-        fetch('/api/stats'),
-        fetch('/api/quizzes'),
-      ]);
-      const matData = await matRes.json();
-      const statsData = await statsRes.json();
-      const quizData = await quizRes.json();
-      setMaterials(matData.items || []);
-      setStats(statsData);
-      setQuizzes(quizData.items || []);
+      const data = await fetchInitialData();
+      setMaterials(data.materials || []);
+      setStats(data.stats);
+      setQuizzes(data.quizzes || []);
     } catch {
-      showToast('Could not connect to local API server.');
+      showToast('Could not load study library.');
     } finally {
       setLoading(false);
     }
@@ -196,11 +196,7 @@ export default function App() {
   ]);
 
   const handleDownload = async (item) => {
-    if (item.externalUrl) {
-      window.open(item.externalUrl, '_blank', 'noopener,noreferrer');
-    } else {
-      window.open(`/api/materials/${item.id}/download`, '_blank');
-    }
+    await downloadMaterial(item);
     setMaterials((prev) =>
       prev.map((m) => (m.id === item.id ? { ...m, downloads: (m.downloads || 0) + 1 } : m))
     );
@@ -216,13 +212,8 @@ export default function App() {
     setLikedIds(nextLikes);
     localStorage.setItem('vg_likes', JSON.stringify(nextLikes));
 
-    const res = await fetch(`/api/materials/${id}/like`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ liked: !alreadyLiked }),
-    });
-    if (res.ok) {
-      const data = await res.json();
+    const data = await toggleLikeMaterial(id, !alreadyLiked);
+    if (data) {
       setMaterials((prev) =>
         prev.map((m) => (m.id === id ? { ...m, likes: data.likes } : m))
       );
@@ -241,13 +232,8 @@ export default function App() {
   };
 
   const handleAddComment = async (id, author, text) => {
-    const res = await fetch(`/api/materials/${id}/comments`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ author, text }),
-    });
-    if (res.ok) {
-      const comment = await res.json();
+    const comment = await postComment(id, author, text);
+    if (comment) {
       setMaterials((prev) =>
         prev.map((m) =>
           m.id === id ? { ...m, comments: [...(m.comments || []), comment] } : m
@@ -261,8 +247,8 @@ export default function App() {
   };
 
   const handleDelete = async (id) => {
-    const res = await fetch(`/api/materials/${id}`, { method: 'DELETE' });
-    if (res.ok) {
+    const ok = await removeMaterial(id);
+    if (ok) {
       setMaterials((prev) => prev.filter((m) => m.id !== id));
       setPreviewItem(null);
       showToast('Upload removed from library');
